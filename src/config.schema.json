@@ -35,7 +35,7 @@
       "items": {
         "type": "object",
         "title": "Catálogo",
-        "description": "Um catálogo da lista. Aceita as chaves de um catálogo único, como url, config_url, filters ou summary.",
+        "description": "Um catálogo da lista. Aceita as chaves de um catálogo único. O show_content_header do componente vale para todos os catálogos.",
         "properties": {
           "id": {
             "type": "string",
@@ -61,6 +61,411 @@
             "type": "string",
             "title": "URL da configuração",
             "description": "Endereço de um ficheiro JSON com o resto da configuração do catálogo."
+          },
+          "metadata_url": {
+            "type": "string",
+            "title": "Caminho da ficha de metadados",
+            "description": "Caminho da ficha de um registo, a seguir ao URL do catálogo.",
+            "default": "/srv/por/catalog.search#/metadata/"
+          },
+          "search_action": {
+            "type": "string",
+            "title": "Ação de pesquisa",
+            "description": "Chamada de pesquisa. searchCatalogSNIG junta o filtro de conjuntos de dados e séries. searchCatalog serve um GeoNetwork 3.x comum.",
+            "enum": ["searchCatalogSNIG", "searchCatalog"],
+            "default": "searchCatalogSNIG"
+          },
+          "overrideDefaultFilter": {
+            "type": "boolean",
+            "title": "Sem filtro de tipo",
+            "description": "Com true, searchCatalogSNIG não junta o filtro de conjuntos de dados e séries.",
+            "default": false
+          },
+          "defaultFilters": {
+            "type": "object",
+            "title": "Filtros fixos",
+            "description": "Parâmetros fixos de cada pesquisa, com o nome do parâmetro como chave.",
+            "additionalProperties": { "type": "string" }
+          },
+          "filters": {
+            "type": "array",
+            "title": "Filtros",
+            "description": "Campos de pesquisa do painel. Sem valor, mostra os filtros do SNIG.",
+            "items": {
+              "type": "object",
+              "title": "Filtro",
+              "description": "Um campo de pesquisa.",
+              "required": ["id", "type"],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "title": "Identificador",
+                  "description": "Identificador do filtro."
+                },
+                "type": {
+                  "type": "string",
+                  "title": "Tipo",
+                  "description": "AnySNIG e RegionsSNIG pesquisam texto e regiões no SNIG. Any é texto livre com sugestões. List e Tags são listas de valores. DateRange são duas datas. MapExtent é a extensão do mapa.",
+                  "enum": ["AnySNIG", "RegionsSNIG", "Any", "List", "Tags", "DateRange", "MapExtent"]
+                },
+                "label": {
+                  "type": "string",
+                  "title": "Etiqueta",
+                  "description": "Texto do campo."
+                },
+                "query": {
+                  "type": ["string", "array"],
+                  "title": "Parâmetro",
+                  "description": "Nome do parâmetro de pesquisa. DateRange usa uma lista com o parâmetro do início e o do fim.",
+                  "items": { "type": "string" }
+                },
+                "sortField": {
+                  "type": "string",
+                  "title": "Campo de ordenação",
+                  "description": "Campo que ordena os valores de List e Tags.",
+                  "default": "name"
+                },
+                "sortOrder": {
+                  "type": "string",
+                  "title": "Sentido da ordenação",
+                  "description": "desc ordena do maior para o menor."
+                },
+                "options": {
+                  "type": "object",
+                  "title": "Opções",
+                  "description": "Opções do filtro.",
+                  "properties": {
+                    "mode": {
+                      "type": "string",
+                      "title": "Modo",
+                      "description": "any junta os valores escolhidos com or num só parâmetro."
+                    },
+                    "field": {
+                      "type": "string",
+                      "title": "Campo do valor",
+                      "description": "code envia o código de cada valor. Sem valor, envia o nome."
+                    },
+                    "forceSelection": {
+                      "type": "boolean",
+                      "title": "Só valores sugeridos",
+                      "description": "No filtro Any, true não aceita texto livre.",
+                      "default": false
+                    },
+                    "suggest": {
+                      "type": "object",
+                      "title": "Sugestões",
+                      "description": "Pedido de sugestões do filtro Any.",
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "title": "Caminho",
+                          "description": "Caminho da rota de sugestões.",
+                          "default": "/srv/por/suggest"
+                        },
+                        "field": {
+                          "type": "string",
+                          "title": "Campo",
+                          "description": "Campo das sugestões.",
+                          "default": "anylight"
+                        },
+                        "sortBy": {
+                          "type": "string",
+                          "title": "Ordenação",
+                          "description": "Ordenação das sugestões.",
+                          "default": "STARTSWITHFIRST"
+                        },
+                        "filterField": {
+                          "type": "string",
+                          "title": "Campo do filtro",
+                          "description": "Campo que filtra as sugestões."
+                        },
+                        "filterFieldValue": {
+                          "type": "string",
+                          "title": "Valor do filtro",
+                          "description": "Valor do campo que filtra as sugestões."
+                        }
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "title": "Origem dos valores",
+                      "description": "Origem dos valores de List e Tags.",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "title": "Tipo de origem",
+                          "description": "Em List: list usa os valores de data, codelist lê o caminho, suggests lê a rota de sugestões.",
+                          "enum": ["list", "codelist", "suggests"]
+                        },
+                        "path": {
+                          "type": "string",
+                          "title": "Caminho",
+                          "description": "Caminho da lista de códigos, em codelist e em Tags."
+                        },
+                        "data": {
+                          "type": ["array", "object"],
+                          "title": "Valores",
+                          "description": "Valores de list: uma lista de objetos com code e name, ou um objeto de código para nome."
+                        },
+                        "field": {
+                          "type": "string",
+                          "title": "Campo",
+                          "description": "Campo das sugestões, em suggests."
+                        },
+                        "sortBy": {
+                          "type": "string",
+                          "title": "Ordenação",
+                          "description": "Ordenação das sugestões, em suggests."
+                        },
+                        "lang": {
+                          "type": "string",
+                          "title": "Língua",
+                          "description": "Em Tags, a língua da etiqueta de cada valor, por exemplo por."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "sortOptions": {
+            "type": "array",
+            "title": "Opções de ordenação",
+            "description": "Campos de ordenação da lista de resultados. Sem valor, oferece a data de referência, a entidade responsável, o título e o tema.",
+            "items": {
+              "type": "object",
+              "title": "Opção",
+              "description": "Um campo de ordenação.",
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "title": "Etiqueta",
+                  "description": "Texto da opção."
+                },
+                "value": {
+                  "type": "string",
+                  "title": "Campo",
+                  "description": "Campo de ordenação do catálogo."
+                }
+              }
+            }
+          },
+          "sortBy": {
+            "type": "string",
+            "title": "Ordenação inicial",
+            "description": "Valor de sortOptions da ordenação inicial. Sem valor, usa a primeira opção."
+          },
+          "content_header": {
+            "type": "object",
+            "title": "Cabeçalho do painel",
+            "description": "Cabeçalho próprio do painel. Sem valor, mostra o cabeçalho do SNIG.",
+            "properties": {
+              "url": {
+                "type": "string",
+                "title": "URL do HTML",
+                "description": "Endereço de um ficheiro HTML com o cabeçalho."
+              },
+              "html": {
+                "type": "string",
+                "title": "HTML",
+                "description": "Conteúdo HTML do cabeçalho."
+              },
+              "img": {
+                "type": "string",
+                "title": "Imagem",
+                "description": "URL de um logótipo, quando não há HTML."
+              },
+              "img_title": {
+                "type": "string",
+                "title": "Título da imagem",
+                "description": "Texto alternativo do logótipo."
+              },
+              "link_url": {
+                "type": "string",
+                "title": "Ligação da imagem",
+                "description": "Endereço que o logótipo abre num novo separador."
+              }
+            }
+          },
+          "summary": {
+            "type": "object",
+            "title": "Resumo",
+            "description": "Resumo dos resultados por classificador. Sem valor, mostra as dimensões de origem.",
+            "required": ["strings"],
+            "properties": {
+              "use_default": {
+                "type": "boolean",
+                "title": "Dimensões de origem",
+                "description": "Com false, mostra as dimensões que o catálogo devolve, em vez das dimensões de origem.",
+                "default": true
+              },
+              "maxDimensions": {
+                "type": "integer",
+                "title": "Máximo de dimensões",
+                "description": "Número de dimensões visíveis antes de Mostrar mais filtros.",
+                "default": 5
+              },
+              "maxRows": {
+                "type": "integer",
+                "title": "Máximo de linhas",
+                "description": "Número de valores visíveis em cada dimensão.",
+                "default": 5
+              },
+              "strings": {
+                "type": "object",
+                "title": "Textos",
+                "description": "Títulos das dimensões, com o nome da dimensão como chave. A chave é obrigatória quando há resumo.",
+                "additionalProperties": { "type": "string" }
+              },
+              "dimensions": {
+                "type": "array",
+                "title": "Dimensões",
+                "description": "Dimensões do resumo, pela ordem do painel.",
+                "items": {
+                  "type": "object",
+                  "title": "Dimensão",
+                  "description": "Uma dimensão do resumo.",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "title": "Nome",
+                      "description": "Nome da dimensão no catálogo."
+                    },
+                    "label": {
+                      "type": "string",
+                      "title": "Etiqueta",
+                      "description": "Título da dimensão."
+                    },
+                    "title": {
+                      "type": "string",
+                      "title": "Título",
+                      "description": "Título da dimensão, quando não há etiqueta."
+                    },
+                    "type": {
+                      "type": "string",
+                      "title": "Tipo",
+                      "description": "Search junta uma caixa de pesquisa aos valores.",
+                      "enum": ["Default", "Search"],
+                      "default": "Default"
+                    },
+                    "maxRows": {
+                      "type": "integer",
+                      "title": "Máximo de linhas",
+                      "description": "Número de valores visíveis nesta dimensão."
+                    },
+                    "strings": {
+                      "type": "object",
+                      "title": "Textos",
+                      "description": "Texto de cada valor, com o valor como chave.",
+                      "additionalProperties": { "type": "string" }
+                    },
+                    "filter": {
+                      "type": "array",
+                      "title": "Valores visíveis",
+                      "description": "Só mostra estes valores.",
+                      "items": { "type": "string" }
+                    },
+                    "className": {
+                      "type": "string",
+                      "title": "Classe CSS",
+                      "description": "Classe CSS da dimensão."
+                    },
+                    "sortField": {
+                      "type": "string",
+                      "title": "Campo de ordenação",
+                      "description": "Campo que ordena os valores.",
+                      "default": "@label"
+                    },
+                    "sortOrder": {
+                      "type": "string",
+                      "title": "Sentido da ordenação",
+                      "description": "desc ordena do maior para o menor."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "allow_add_map": {
+            "type": "boolean",
+            "title": "Adicionar ao mapa",
+            "description": "Com false, esconde o botão + Mapa.",
+            "default": true
+          },
+          "allow_service_types": {
+            "type": "array",
+            "title": "Tipos de serviço",
+            "description": "Tipos de serviço que o botão + Mapa oferece, em maiúsculas. Sem valor, oferece todos.",
+            "items": { "type": "string" }
+          },
+          "show_extents": {
+            "type": "boolean",
+            "title": "Mostrar extensões",
+            "description": "Com false, não desenha no mapa as extensões dos registos.",
+            "default": true
+          },
+          "show_record_extent": {
+            "type": "boolean",
+            "title": "Mostrar extensão do registo",
+            "description": "Com false, não desenha no mapa a extensão do registo escolhido.",
+            "default": true
+          },
+          "extents_style": {
+            "type": "object",
+            "title": "Estilo das extensões",
+            "description": "Estilo das extensões dos registos no mapa.",
+            "properties": {
+              "style_color": {
+                "type": "string",
+                "title": "Cor de preenchimento",
+                "description": "Cor RGBA, por exemplo 255, 255, 255, 0.",
+                "default": "255, 255, 255, 0"
+              },
+              "style_stroke_color": {
+                "type": "string",
+                "title": "Cor do contorno",
+                "description": "Cor RGBA do contorno.",
+                "default": "255, 0, 0, 0.5"
+              },
+              "style_stroke_width": {
+                "type": "number",
+                "title": "Largura do contorno",
+                "description": "Largura do contorno em píxeis.",
+                "default": 4
+              }
+            }
+          },
+          "record_extent_style": {
+            "type": "object",
+            "title": "Estilo da extensão do registo",
+            "description": "Estilo da extensão do registo escolhido.",
+            "properties": {
+              "style_color": {
+                "type": "string",
+                "title": "Cor de preenchimento",
+                "description": "Cor RGBA, por exemplo 255, 255, 255, 0.",
+                "default": "255, 255, 255, 0"
+              },
+              "style_stroke_color": {
+                "type": "string",
+                "title": "Cor do contorno",
+                "description": "Cor RGBA do contorno.",
+                "default": "255, 255, 0, 1"
+              },
+              "style_stroke_width": {
+                "type": "number",
+                "title": "Largura do contorno",
+                "description": "Largura do contorno em píxeis.",
+                "default": 5
+              }
+            }
+          },
+          "external_search_params": {
+            "type": "boolean",
+            "title": "Pesquisa pelo URL",
+            "description": "Com true, lê uma pesquisa dos parâmetros do URL da página.",
+            "default": false
           },
           "help": {
             "type": "object",
