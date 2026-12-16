@@ -2,8 +2,8 @@
 
 CatalogoSNIG adds a metadata catalogue search to a [ScalarGIS](https://scalargis.com) map viewer. It searches the
 catalogue of SNIG, the Portuguese National Geographic Information System, and adds the map services of a record to the
-map. It also works with any catalogue on [GeoNetwork 3.x](https://geonetwork-opensource.org/manuals/3.12.x/en/index.html),
-and with a list of catalogues.
+map. It also works with any catalogue on [GeoNetwork 3.x](https://geonetwork-opensource.org/manuals/3.12.x/en/index.html)
+or [GeoNetwork 4.x](https://docs.geonetwork-opensource.org/4.4/), and with a list of catalogues.
 
 It is a frontend component of the [scalargis-client](https://github.com/scalargis/scalargis-client#readme). It needs
 no server extension: the browser calls the catalogue directly.
@@ -82,6 +82,7 @@ Add an entry to `components` in the viewer config. This entry is enough for the 
 | Key | Default | Effect |
 |---|---|---|
 | `url` | `https://snig.dgterritorio.gov.pt/rndg` | Base URL of the GeoNetwork catalogue |
+| `geonetwork_version` | `3` | `4` for a catalogue on GeoNetwork 4.x |
 | `config_url` | none | Loads the rest of the catalogue config from this JSON URL |
 | `search_action` | `searchCatalogSNIG` | `searchCatalog` for a plain GeoNetwork 3.x catalogue |
 | `filters[]` | the SNIG filters | `id`, `type`, `label`, `query`, and `options` of each filter |
@@ -140,6 +141,34 @@ Set `url` and `search_action`, and pick the filters that the catalogue supports:
   "children": []
 }
 ```
+
+### A GeoNetwork 4.x catalogue
+
+GeoNetwork 4 has another search API. Set `geonetwork_version` to `4`, and the panel searches through
+`/srv/api/search/records/_search`:
+
+```json
+{
+  "id": "mycatalogue",
+  "type": "CatalogoSNIG",
+  "title": "My catalogue",
+  "target": "mainmenu",
+  "config_json": {
+    "url": "https://example.org/geonetwork",
+    "geonetwork_version": 4,
+    "show_content_header": false,
+    "allow_service_types": ["WMS", "WMTS"]
+  },
+  "children": []
+}
+```
+
+With no `filters` and no `sortOptions`, the panel shows one text filter and sorts by relevance, change date, or title.
+The filters `Any`, `List`, `Tags`, `DateRange`, and `MapExtent` work. `AnySNIG` searches as `Any`, and `RegionsSNIG`
+gives no values. `search_action` has no effect. A `query` that is not a GeoNetwork 3 name, such as `resourceType`, is
+read as a field of the GeoNetwork 4 index.
+
+The browser sends a `POST` with a JSON body. A catalogue on another domain must allow it in its CORS settings.
 
 ### Several catalogues
 

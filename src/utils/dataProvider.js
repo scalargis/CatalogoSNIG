@@ -1,8 +1,11 @@
 import { fetchJson } from  './fetch';
+import geonetwork4Provider, { isGeonetwork4 } from './geonetwork4Provider';
 import { SNIG_URL } from '../constants';
 
 
 const provider = (apiUrl=SNIG_URL, catalog=null, httpClient = fetchJson, loggedUser = null) => {
+
+    if (isGeonetwork4(catalog)) return geonetwork4Provider(apiUrl, catalog, httpClient, loggedUser);
     
     return ({
 

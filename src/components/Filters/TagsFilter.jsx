@@ -32,7 +32,7 @@ const TagsFilter = ({ id, config, items, onChange }) => {
 
     const url = getServiceUrl(config?.url);
 
-    dataProvider(url).getCodeList(config.options.source.path)
+    dataProvider(url, config).getCodeList(config.options.source.path)
     .then(result => {
       let _list = [];
       result.forEach(elem => {

@@ -20,7 +20,7 @@ const RegionsFilter = ({id, config, items, onChange}) => {
     const filter = event.query.trim();
     const url = getServiceUrl(config?.url);
 
-    dataProvider(url).searchRegions({filter, rows: 200})
+    dataProvider(url, config).searchRegions({filter, rows: 200})
       .then(result => {
         let _filteredRegions = [];
         if (result?.length) {

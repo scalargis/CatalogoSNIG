@@ -3,7 +3,7 @@ import React from 'react';
 import MorphFilter from './Filters/MorphFilter';
 
 
-const Filters = ({url, float_labels, filters, filtersItems, onFilterChange}) => {
+const Filters = ({url, geonetwork_version, float_labels, filters, filtersItems, onFilterChange}) => {
 
   const _filters = filters || [];
 
@@ -11,7 +11,7 @@ const Filters = ({url, float_labels, filters, filtersItems, onFilterChange}) => 
     <React.Fragment>
       {_filters.map((f, index) => 
         <div key={index} className="col-12 mt-2">
-          <MorphFilter config={{...f, url, float_labels}} items={filtersItems[f.id] || null} onChange={(e) => onFilterChange(f.id, e)} />
+          <MorphFilter config={{...f, url, geonetwork_version, float_labels}} items={filtersItems[f.id] || null} onChange={(e) => onFilterChange(f.id, e)} />
         </div>
       )}
     </React.Fragment>

@@ -55,7 +55,7 @@ const ListFilter = ({ id, config, items, onChange }) => {
     }
 
     if (config?.options?.source?.type === "codelist") {
-      dataProvider(url).getCodeList(config.options.source.path)
+      dataProvider(url, config).getCodeList(config.options.source.path)
       .then(result => {
         let _list = [];
 
@@ -80,7 +80,7 @@ const ListFilter = ({ id, config, items, onChange }) => {
         q: ''
       }
 
-      dataProvider(url).searchAny(filter)
+      dataProvider(url, config).searchAny(filter)
       .then(result => {
         let _list = [];
         if (result?.length && result[1]?.length) {

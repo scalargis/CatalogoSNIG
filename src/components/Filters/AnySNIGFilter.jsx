@@ -21,7 +21,7 @@ const AnySNIGFilter = ({ id, config, items, onChange }) => {
     const filter = event.query.trim();
     const url = getServiceUrl(config?.url);
 
-    dataProvider(url).searchAnySNIG(filter)
+    dataProvider(url, config).searchAnySNIG(filter)
       .then(result => {
         let _filteredAnySNIG = [];
 

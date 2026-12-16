@@ -62,6 +62,13 @@
             "title": "URL da configuração",
             "description": "Endereço de um ficheiro JSON com o resto da configuração do catálogo."
           },
+          "geonetwork_version": {
+            "type": "integer",
+            "title": "Versão do GeoNetwork",
+            "description": "Versão principal do catálogo. 3 usa a pesquisa do SNIG e do GeoNetwork 3.x. 4 usa a API de pesquisa do GeoNetwork 4.x, sem os filtros AnySNIG e RegionsSNIG.",
+            "enum": [3, 4],
+            "default": 3
+          },
           "metadata_url": {
             "type": "string",
             "title": "Caminho da ficha de metadados",
@@ -517,6 +524,13 @@
       "type": "string",
       "title": "URL da configuração",
       "description": "Endereço de um ficheiro JSON com o resto da configuração do catálogo. As chaves do ficheiro juntam-se às do registo."
+    },
+    "geonetwork_version": {
+      "type": "integer",
+      "title": "Versão do GeoNetwork",
+      "description": "Versão principal do catálogo. 3 usa a pesquisa do SNIG e do GeoNetwork 3.x. 4 usa a API de pesquisa do GeoNetwork 4.x, sem os filtros AnySNIG e RegionsSNIG.",
+      "enum": [3, 4],
+      "default": 3
     },
     "metadata_url": {
       "type": "string",

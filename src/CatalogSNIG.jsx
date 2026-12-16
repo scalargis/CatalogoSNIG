@@ -16,6 +16,7 @@ import HeaderSNIG from './components/HeaderSNIG';
 import Filters from './components/Filters';
 import MetadataList from './MetadataList';
 import dataProvider from './utils/dataProvider';
+import { geonetwork4Defaults, isGeonetwork4 } from './utils/geonetwork4Provider';
 import { getServiceUrl } from './utils';
 import { isTourSearchPending, registerRunSearch, setListShown } from './onboardingMenuBridge';
 
@@ -37,6 +38,17 @@ const defaultFilters = [
     "label": "Onde?"
   }
 ];
+
+const defaultSortOptions = [
+  {label: 'Data de referência', value: 'referenceDateOrd'},
+  {label: 'Entidade responsável', value: 'orgNameSNIG'},
+  {label: 'Título', value: 'title'},
+  {label: 'Tema', value: 'topicCatLang'}
+];
+
+/** The filters and the sort options of a catalogue that sets none. */
+const getDefaults = (cfg) => isGeonetwork4(cfg) ?
+  geonetwork4Defaults : { filters: defaultFilters, sortOptions: defaultSortOptions };
 
 const defaultSearchParams = {
   from: 1,
@@ -148,12 +160,7 @@ export default function CatalogSNIG({ core, viewer, mainMap, config, actions, ca
   const [catalog_cfg, setCatalog] = useState(() => {
     const cfg = catalog || {};  
     if (!cfg.sortOptions) {
-      cfg.sortOptions = [    
-        {label: 'Data de referência', value: 'referenceDateOrd'},
-        {label: 'Entidade responsável', value: 'orgNameSNIG'},
-        {label: 'Título', value: 'title'},
-        {label: 'Tema', value: 'topicCatLang'}
-      ];
+      cfg.sortOptions = [...getDefaults(cfg).sortOptions];
     }
     return cfg;
   });
@@ -183,7 +190,7 @@ export default function CatalogSNIG({ core, viewer, mainMap, config, actions, ca
 
   const [filters, setFilters] = useState(catalog_cfg?.filters?.length ? 
     [...catalog_cfg?.filters] : 
-    [...defaultFilters]
+    [...getDefaults(catalog_cfg).filters]
   );
   const [filtersItems, setFiltersItems] = useState({});
 
@@ -294,17 +301,14 @@ export default function CatalogSNIG({ core, viewer, mainMap, config, actions, ca
             ...(result || {})
           }
           if (!catalog_cfg.sortOptions) {
-            catalog_cfg.sortOptions = [    
-              {label: 'Data de referência', value: 'referenceDateOrd'},
-              {label: 'Entidade responsável', value: 'orgNameSNIG'},
-              {label: 'Título', value: 'title'},
-              {label: 'Tema', value: 'topicCatLang'}
-            ];
+            catalog_cfg.sortOptions = [...getDefaults(catalog_cfg).sortOptions];
           }
           setCatalog(catalog_cfg);
 
           if (catalog_cfg?.filters?.length >0) {
             setFilters([...catalog_cfg?.filters]);
+          } else {
+            setFilters([...getDefaults(catalog_cfg).filters]);
           }
         }          
       }).catch(error => {     
@@ -704,7 +708,7 @@ export default function CatalogSNIG({ core, viewer, mainMap, config, actions, ca
       <TourTarget id="catalogosnig:search">
         <div>
           <div className="grid pt-3">
-            <Filters url={url} float_labels={catalog_cfg?.float_labels} filters={filters} filtersItems={filtersItems}
+            <Filters url={url} geonetwork_version={catalog_cfg?.geonetwork_version} float_labels={catalog_cfg?.float_labels} filters={filters} filtersItems={filtersItems}
               onFilterChange={(filterId, e) => {
                 const new_values = {...filtersItems};
                 new_values[filterId] = e.value || [];

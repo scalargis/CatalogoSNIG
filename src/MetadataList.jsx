@@ -132,7 +132,7 @@ export default function MetadataList({ core, viewer, mainMap, utils, actions, co
 
         <Tabs.Panel value="0" keepMounted>
           <div className="grid mt-2">
-          <Filters url={url} float_labels={componentConfig?.float_labels} filters={filters} filtersItems={filtersItems}
+          <Filters url={url} geonetwork_version={componentConfig?.geonetwork_version} float_labels={componentConfig?.float_labels} filters={filters} filtersItems={filtersItems}
             onFilterChange={onFilterChange}
             />
           </div>

@@ -25,7 +25,7 @@ const AnyFilter = ({ id, config, items, onChange }) => {
       query: event.query.trim()
     }
 
-    dataProvider(url).searchAny(filter)
+    dataProvider(url, config).searchAny(filter)
       .then(result => {
         let _filteredAny = [];
 
