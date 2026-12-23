@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 
 import TokenAutocomplete from './TokenAutocomplete';
 import dataProvider from '../../utils/dataProvider';
@@ -11,7 +11,11 @@ const AnyFilter = ({ id, config, items, onChange }) => {
 
   const _id = id || config?.id;
 
+  const lastRequest = useRef(0);
+
   const searchAny = (event) => {
+
+    const request = ++lastRequest.current;
 
     if (!event.query.trim().length) {
       setFilteredAny([]);
@@ -27,6 +31,7 @@ const AnyFilter = ({ id, config, items, onChange }) => {
 
     dataProvider(url, config).searchAny(filter)
       .then(result => {
+        if (request !== lastRequest.current) return;
         let _filteredAny = [];
 
         if (result?.length && result[1]?.length) {

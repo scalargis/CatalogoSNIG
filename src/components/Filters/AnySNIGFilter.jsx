@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 
 import TokenAutocomplete from './TokenAutocomplete';
 import dataProvider from '../../utils/dataProvider';
@@ -11,7 +11,11 @@ const AnySNIGFilter = ({ id, config, items, onChange }) => {
 
   const _id = id || config?.id;
 
+  const lastRequest = useRef(0);
+
   const searchAnySNIG = (event) => {
+
+    const request = ++lastRequest.current;
 
     if (!event.query.trim().length) {
       setFilteredAnySNIG([]);
@@ -23,6 +27,7 @@ const AnySNIGFilter = ({ id, config, items, onChange }) => {
 
     dataProvider(url, config).searchAnySNIG(filter)
       .then(result => {
+        if (request !== lastRequest.current) return;
         let _filteredAnySNIG = [];
 
         if (result?.length && result[1]?.length) {

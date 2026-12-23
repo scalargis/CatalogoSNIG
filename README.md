@@ -168,6 +168,16 @@ The filters `Any`, `List`, `Tags`, `DateRange`, and `MapExtent` work. `AnySNIG` 
 gives no values. `search_action` has no effect. A `query` that is not a GeoNetwork 3 name, such as `resourceType`, is
 read as a field of the GeoNetwork 4 index.
 
+The SNIG catalogue is the exception. With `geonetwork_version` `4` and the SNIG `url` (or no `url`), the panel keeps the
+SNIG filters, sort options, and summary, and `search_action` works as on GeoNetwork 3:
+
+```json
+"config_json": {
+  "url": "https://snig.dgterritorio.gov.pt/rndg",
+  "geonetwork_version": 4
+}
+```
+
 The browser sends a `POST` with a JSON body. A catalogue on another domain must allow it in its CORS settings.
 
 ### Several catalogues

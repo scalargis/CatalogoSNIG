@@ -1,4 +1,8 @@
 import { fetchJson } from './fetch';
+import {
+  SNIG_FACETS, fold, isSnigUrl, regionFilter, regionPath, regionUri, regionsPath, snigAggregations, snigBaseFilter,
+  snigDimensions, snigFacetFilter, snigSort, snigSuggestBody, snigSuggestions, snigTextQuery, wktFilter
+} from './snig';
 
 const SEARCH_PATH = '/srv/api/search/records/_search';
 
@@ -115,8 +119,6 @@ export const geonetwork4Defaults = {
 
 const toList = (value) => (value == null ? [] : [].concat(value));
 
-const fold = (text) => String(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-
 const clean = (text) => String(text ?? '').replace(/\|/g, ' ');
 
 const textQuery = (text) => ({
@@ -143,16 +145,17 @@ const anyOf = (value, build) => {
   return parts.length > 1 ? { bool: { should: parts.map(build), minimum_should_match: 1 } } : build(parts[0]);
 };
 
-const buildQuery = (params) => {
+const buildQuery = (params, snig = false, region = null) => {
   const must = [];
-  const filter = [];
+  const filter = snig ? [snigBaseFilter] : [];
 
   Object.entries(params).forEach(([name, value]) => {
     const values = toList(value).filter(v => v !== '' && v != null);
     if (!values.length) return;
 
     if (TEXT_PARAMS.includes(name)) {
-      values.forEach(v => { if (String(v).trim()) must.push(anyOf(v, textQuery)); });
+      const build = snig && name === 'anysnig' ? snigTextQuery : textQuery;
+      values.forEach(v => { if (String(v).trim()) must.push(anyOf(v, build)); });
       return;
     }
 
@@ -160,8 +163,9 @@ const buildQuery = (params) => {
       String(values[0]).split('&').forEach(item => {
         const at = item.indexOf('/');
         const key = item.substring(0, at);
+        const value = decodeURIComponent(item.substring(at + 1));
         const field = FACETS[key]?.field || FIELDS[key] || key;
-        filter.push({ term: { [field]: decodeURIComponent(item.substring(at + 1)) } });
+        filter.push((snig && snigFacetFilter(key, value)) || { term: { [field]: value } });
       });
       return;
     }
@@ -169,12 +173,14 @@ const buildQuery = (params) => {
     if (name === 'relation') return;
 
     if (name === 'geometry') {
+      const relation = RELATIONS[toList(params.relation)[0]] || 'intersects';
+      if (snig && regionUri(values)) {
+        filter.push(regionFilter(region, relation));
+        return;
+      }
       if (!/^\s*[a-z]+\s*\(/i.test(values[0])) return;
-      filter.push({
-        geo_shape: {
-          geom: { shape: values[0], relation: RELATIONS[toList(params.relation)[0]] || 'intersects' }
-        }
-      });
+      const extent = snig && wktFilter(values[0], relation);
+      filter.push(extent || { geo_shape: { geom: { shape: values[0], relation } } });
       return;
     }
 
@@ -212,21 +218,24 @@ const getGeoBox = (geom) => {
   return boxes;
 };
 
-/** A GeoNetwork 4 hit in the record shape of the GeoNetwork 3 search. */
-const toRecord = (hit) => {
+const byRole = (a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role)
+  || a.organisationObject.default.localeCompare(b.organisationObject.default);
+
+/** A GeoNetwork 4 hit in the record shape of the GeoNetwork 3 search. SNIG keeps the contact order of the record. */
+const toRecord = (hit, snig) => {
   const src = hit._source || {};
+  const contacts = toList(src.contactForResource).filter(c => c?.organisationObject?.default);
+  const date = (value) => (snig ? toList(value).slice().sort().pop() : toList(value)[0]);
   return {
     'geonet:info': { uuid: src.uuid || hit._id },
     title: src.resourceTitleObject?.default,
     abstract: src.resourceAbstractObject?.default,
-    responsibleParty: toList(src.contactForResource)
-      .filter(c => c?.organisationObject?.default)
-      .sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role)
-        || a.organisationObject.default.localeCompare(b.organisationObject.default))
+    responsibleParty: (snig ? contacts : contacts.sort(byRole))
       .map(c => `|resource|${clean(c.organisationObject.default)}`),
-    creationDate: toList(src.creationDateForResource)[0],
-    publicationDate: toList(src.publicationDateForResource)[0],
-    revisionDate: toList(src.revisionDateForResource)[0],
+    creationDate: date(src.creationDateForResource),
+    publicationDate: date(src.publicationDateForResource),
+    revisionDate: date(src.revisionDateForResource),
+    ...(snig ? { geographicCoverageDesc: src.geographicCoverageDesc } : null),
     topicCatLang: toList(src.cl_topic).map(t => TOPICS[t?.key] || t?.default).filter(Boolean).join(', '),
     geoBox: getGeoBox(src.geom),
     link: toList(src.link)
@@ -236,7 +245,7 @@ const toRecord = (hit) => {
   };
 };
 
-const toDimension = (aggregations) => Object.entries(FACETS).map(([name, facet]) => ({
+const toDimension = (aggregations, names) => names.map(name => [name, FACETS[name]]).map(([name, facet]) => ({
   '@name': name,
   '@label': facet.label,
   category: (aggregations?.[name]?.buckets || []).map(b => ({
@@ -251,29 +260,59 @@ const aggregation = (field, size) => ({ terms: { field, size } });
 /** The calls of dataProvider on the search API of GeoNetwork 4. */
 const geonetwork4Provider = (apiUrl, catalog = null, httpClient = fetchJson, loggedUser = null) => {
 
+  const snig = isSnigUrl(apiUrl);
+
+  const get = (path) => httpClient(`${apiUrl}${path}`, undefined, loggedUser).then(({ json }) => json);
+
   const search = (body) => httpClient(`${apiUrl}${SEARCH_PATH}`, {
     method: 'POST',
     body: JSON.stringify(body)
   }, loggedUser).then(({ json }) => json);
 
-  const searchCatalog = ({ from = 1, to = 20, sortBy, sortOrder, ...params }) => search({
-    from: from - 1,
-    size: to - from + 1,
-    track_total_hits: true,
-    query: buildQuery({ ...(catalog?.defaultFilters || null), ...params }),
-    sort: buildSort(sortBy, sortOrder),
-    aggs: Object.fromEntries(Object.entries(FACETS).map(([name, facet]) => [name, aggregation(facet.field, 100)])),
-    _source: SOURCE
-  }).then(json => {
-    if (!json?.hits) return null;
-    const metadata = json.hits.hits.map(toRecord);
-    return {
-      '@from': from,
-      '@to': from + metadata.length - 1,
-      summary: { '@count': json.hits.total.value, dimension: toDimension(json.aggregations) },
-      metadata
-    };
-  });
+  const facetNames = Object.keys(FACETS).filter(name => !(snig && SNIG_FACETS[name]));
+
+  const searchCatalog = ({ from = 1, to = 20, sortBy, sortOrder, ...params }) => {
+    const all = { ...(catalog?.defaultFilters || null), ...params };
+    const uri = snig ? regionUri(all.geometry) : null;
+
+    return (uri ? get(regionPath(uri)) : Promise.resolve([])).then(regions => search({
+      from: from - 1,
+      size: to - from + 1,
+      track_total_hits: true,
+      query: buildQuery(all, snig, regions?.[0]),
+      sort: buildSort(sortBy, sortOrder),
+      ...(snig ? snigSort(sortBy, sortOrder) : null),
+      aggs: {
+        ...Object.fromEntries(facetNames.map(name => [name, aggregation(FACETS[name].field, 100)])),
+        ...(snig ? snigAggregations() : null)
+      },
+      _source: snig ? [...SOURCE, 'geographicCoverageDesc'] : SOURCE
+    })).then(json => {
+      if (!json?.hits) return null;
+      const metadata = json.hits.hits.map(hit => toRecord(hit, snig));
+      const dimension = [
+        ...toDimension(json.aggregations, facetNames),
+        ...(snig ? snigDimensions(json.aggregations) : [])
+      ];
+      return {
+        '@from': from,
+        '@to': from + metadata.length - 1,
+        summary: { '@count': json.hits.total.value, dimension },
+        metadata
+      };
+    });
+  };
+
+  const searchCatalogSNIG = (params) => {
+    if (!snig || catalog?.overrideDefaultFilter === true) return searchCatalog(params);
+    return searchCatalog({ type: 'dataset or series', ...params });
+  };
+
+  const searchAnySNIG = (query) => {
+    const text = (query || '').trim();
+    if (!snig || !text) return searchAny({ query: text });
+    return search(snigSuggestBody(text)).then(json => [text, snigSuggestions(json, text)]);
+  };
 
   const searchAny = (filter) => {
     const text = (filter?.query || '').trim();
@@ -300,12 +339,12 @@ const geonetwork4Provider = (apiUrl, catalog = null, httpClient = fetchJson, log
   };
 
   return {
-    getCodeList: (path) => httpClient(`${apiUrl}${path}`, undefined, loggedUser).then(({ json }) => json),
+    getCodeList: get,
     searchAny,
-    searchAnySNIG: (query) => searchAny({ query }),
-    searchRegions: () => Promise.resolve([]),
+    searchAnySNIG,
+    searchRegions: ({ filter, rows }) => (snig ? get(regionsPath(filter, rows)) : Promise.resolve([])),
     searchCatalog,
-    searchCatalogSNIG: searchCatalog
+    searchCatalogSNIG
   };
 };
 

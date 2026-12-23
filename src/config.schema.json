@@ -65,7 +65,7 @@
           "geonetwork_version": {
             "type": "integer",
             "title": "Versão do GeoNetwork",
-            "description": "Versão principal do catálogo. 3 usa a pesquisa do SNIG e do GeoNetwork 3.x. 4 usa a API de pesquisa do GeoNetwork 4.x, sem os filtros AnySNIG e RegionsSNIG.",
+            "description": "Versão principal do catálogo. 3 usa a pesquisa do SNIG e do GeoNetwork 3.x. 4 usa a API de pesquisa do GeoNetwork 4.x. Os filtros AnySNIG e RegionsSNIG só funcionam em 4 com o URL do SNIG.",
             "enum": [3, 4],
             "default": 3
           },
@@ -528,7 +528,7 @@
     "geonetwork_version": {
       "type": "integer",
       "title": "Versão do GeoNetwork",
-      "description": "Versão principal do catálogo. 3 usa a pesquisa do SNIG e do GeoNetwork 3.x. 4 usa a API de pesquisa do GeoNetwork 4.x, sem os filtros AnySNIG e RegionsSNIG.",
+      "description": "Versão principal do catálogo. 3 usa a pesquisa do SNIG e do GeoNetwork 3.x. 4 usa a API de pesquisa do GeoNetwork 4.x. Os filtros AnySNIG e RegionsSNIG só funcionam em 4 com o URL do SNIG.",
       "enum": [3, 4],
       "default": 3
     },

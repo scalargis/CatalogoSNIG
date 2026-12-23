@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 
 import TokenAutocomplete from './TokenAutocomplete';
 import dataProvider from '../../utils/dataProvider';
@@ -11,7 +11,11 @@ const RegionsFilter = ({id, config, items, onChange}) => {
 
   const _id = id || config?.id;
 
+  const lastRequest = useRef(0);
+
   const searchRegion = (event) => {
+    const request = ++lastRequest.current;
+
     if (!event.query.trim().length) {
       setFilteredRegions([]);
       return true;
@@ -22,6 +26,7 @@ const RegionsFilter = ({id, config, items, onChange}) => {
 
     dataProvider(url, config).searchRegions({filter, rows: 200})
       .then(result => {
+        if (request !== lastRequest.current) return;
         let _filteredRegions = [];
         if (result?.length) {
           result.forEach(elem => {

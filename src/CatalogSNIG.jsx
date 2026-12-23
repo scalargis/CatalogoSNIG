@@ -18,6 +18,7 @@ import MetadataList from './MetadataList';
 import dataProvider from './utils/dataProvider';
 import { geonetwork4Defaults, isGeonetwork4 } from './utils/geonetwork4Provider';
 import { getServiceUrl } from './utils';
+import { isSnigUrl } from './utils/snig';
 import { isTourSearchPending, registerRunSearch, setListShown } from './onboardingMenuBridge';
 
 
@@ -47,7 +48,7 @@ const defaultSortOptions = [
 ];
 
 /** The filters and the sort options of a catalogue that sets none. */
-const getDefaults = (cfg) => isGeonetwork4(cfg) ?
+const getDefaults = (cfg) => isGeonetwork4(cfg) && !isSnigUrl(getServiceUrl(cfg?.url)) ?
   geonetwork4Defaults : { filters: defaultFilters, sortOptions: defaultSortOptions };
 
 const defaultSearchParams = {
