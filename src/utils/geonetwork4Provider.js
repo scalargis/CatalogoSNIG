@@ -190,7 +190,7 @@ const buildQuery = (params, snig = false, regions = []) => {
       return;
     }
 
-    const field = FIELDS[name] || name;
+    const field = FIELDS[name] || (snig && SNIG_FACETS[name]?.field) || name;
     values.forEach(v => filter.push(anyOf(v, part => ({ term: { [field]: part } }))));
   });
 
