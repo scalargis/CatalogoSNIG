@@ -71,11 +71,12 @@ export const snigSuggestions = (json, text) => {
     .slice(0, 100);
 };
 
-/** The first region of a geometry parameter. The GeoNetwork 3 search reads no other. */
-export const regionUri = (value) => {
-  const first = [].concat(value ?? [])[0];
-  return String(first ?? '').startsWith(REGION_PREFIX) ? first.substring(REGION_PREFIX.length) : null;
-};
+/** The regions of a geometry parameter, with no repeats. */
+export const regionUris = (value) => [...new Set([].concat(value ?? [])
+  .flatMap(item => String(item ?? '').split(' or '))
+  .map(item => item.trim())
+  .filter(item => item.startsWith(REGION_PREFIX))
+  .map(item => item.substring(REGION_PREFIX.length)))];
 
 export const regionPath = (uri) => `/srv/api/registries/vocabularies/search?${new URLSearchParams({
   type: 'CONTAINS', thesaurus: 'external.place.regions', rows: 1, uri, lang: 'por'
@@ -107,12 +108,16 @@ const geoFilter = (shape, [west, south, east, north], relation) => ({
   }
 });
 
-/** The records inside the bounding box of a region of the SNIG thesaurus. */
-export const regionFilter = (region, relation) => {
-  if (!region) return { match_none: {} };
+const boxFilter = (region, relation) => {
   const box = [region.coordWest, region.coordSouth, region.coordEast, region.coordNorth].map(Number);
   const [west, south, east, north] = box;
   return geoFilter({ type: 'envelope', coordinates: [[west, north], [east, south]] }, box, relation);
+};
+
+/** The records inside the bounding box of any of the given regions of the SNIG thesaurus. */
+export const regionFilter = (regions, relation) => {
+  if (!regions?.length) return { match_none: {} };
+  return { bool: { should: regions.map(region => boxFilter(region, relation)), minimum_should_match: 1 } };
 };
 
 /** The records of a map extent in WKT. */
@@ -216,7 +221,7 @@ export const snigDimensions = (aggregations) => Object.entries(SNIG_FACETS).map(
 });
 
 const foldedSort = (field) => ({
-  missing: '_first',
+  order: 'asc',
   type: 'keyword',
   source: `String best = null;
     for (def value : doc['${field}']) {
@@ -224,14 +229,14 @@ const foldedSort = (field) => ({
       for (int i = 0; i < ${ACCENTED.length}; i++) {
         text = text.replace('${ACCENTED}'.substring(i, i + 1), '${PLAIN}'.substring(i, i + 1));
       }
-      if (best == null || text.compareTo(best) > 0) { best = text; }
+      if (best == null || text.compareTo(best) < 0) { best = text; }
     }
     if (best != null) { emit(best); }`
 });
 
 const SNIG_SORTS = {
   referenceDateOrd: {
-    missing: '_last',
+    order: 'desc',
     type: 'date',
     source: `for (String field : new String[] {${DATE_FIELDS.map(f => `'${f}'`).join(', ')}}) {
       def values = doc[field];
@@ -243,18 +248,19 @@ const SNIG_SORTS = {
   },
   orgNameSNIG: foldedSort('OrgForResourceObject.default'),
   topicCatLang: foldedSort('cl_topic.default'),
-  title: { missing: '_first', field: 'resourceTitleObject.default.sort' }
+  title: { order: 'asc', field: 'resourceTitleObject.default.sort' }
 };
 
-/** The sort of a SNIG sort option. The GeoNetwork 3 search sorts from high to low unless sortOrder is reverse. */
+/** The sort of a SNIG sort option: text from A to Z, dates from the newest. reverse is from low to high, as on GeoNetwork 3. */
 export const snigSort = (sortBy, sortOrder) => {
   const sort = SNIG_SORTS[sortBy];
   if (!sort) return null;
-  const reverse = sortOrder === 'reverse';
-  const missing = reverse ? (sort.missing === '_first' ? '_last' : '_first') : sort.missing;
+  const asked = sortOrder === 'reverse' ? 'asc' : sortOrder;
+  const order = ['asc', 'desc'].includes(asked) ? asked : sort.order;
+  const missing = order === sort.order ? '_last' : '_first';
   const field = sort.field || 'sortKey';
   return {
-    sort: [{ [field]: { order: reverse ? 'asc' : 'desc', missing } }, { uuid: 'asc' }],
+    sort: [{ [field]: { order, missing } }, { uuid: 'asc' }],
     ...(sort.source
       ? { runtime_mappings: { [field]: { type: sort.type, script: { source: sort.source } } } }
       : null)

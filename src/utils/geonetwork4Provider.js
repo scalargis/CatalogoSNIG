@@ -1,6 +1,6 @@
 import { fetchJson } from './fetch';
 import {
-  SNIG_FACETS, fold, isSnigUrl, regionFilter, regionPath, regionUri, regionsPath, snigAggregations, snigBaseFilter,
+  SNIG_FACETS, fold, isSnigUrl, regionFilter, regionPath, regionUris, regionsPath, snigAggregations, snigBaseFilter,
   snigDimensions, snigFacetFilter, snigSort, snigSuggestBody, snigSuggestions, snigTextQuery, wktFilter
 } from './snig';
 
@@ -145,7 +145,7 @@ const anyOf = (value, build) => {
   return parts.length > 1 ? { bool: { should: parts.map(build), minimum_should_match: 1 } } : build(parts[0]);
 };
 
-const buildQuery = (params, snig = false, region = null) => {
+const buildQuery = (params, snig = false, regions = []) => {
   const must = [];
   const filter = snig ? [snigBaseFilter] : [];
 
@@ -174,8 +174,8 @@ const buildQuery = (params, snig = false, region = null) => {
 
     if (name === 'geometry') {
       const relation = RELATIONS[toList(params.relation)[0]] || 'intersects';
-      if (snig && regionUri(values)) {
-        filter.push(regionFilter(region, relation));
+      if (snig && regionUris(values).length) {
+        filter.push(regionFilter(regions, relation));
         return;
       }
       if (!/^\s*[a-z]+\s*\(/i.test(values[0])) return;
@@ -273,13 +273,13 @@ const geonetwork4Provider = (apiUrl, catalog = null, httpClient = fetchJson, log
 
   const searchCatalog = ({ from = 1, to = 20, sortBy, sortOrder, ...params }) => {
     const all = { ...(catalog?.defaultFilters || null), ...params };
-    const uri = snig ? regionUri(all.geometry) : null;
+    const uris = snig ? regionUris(all.geometry) : [];
 
-    return (uri ? get(regionPath(uri)) : Promise.resolve([])).then(regions => search({
+    return Promise.all(uris.map(uri => get(regionPath(uri)))).then(answers => search({
       from: from - 1,
       size: to - from + 1,
       track_total_hits: true,
-      query: buildQuery(all, snig, regions?.[0]),
+      query: buildQuery(all, snig, answers.map(regions => regions?.[0]).filter(Boolean)),
       sort: buildSort(sortBy, sortOrder),
       ...(snig ? snigSort(sortBy, sortOrder) : null),
       aggs: {
